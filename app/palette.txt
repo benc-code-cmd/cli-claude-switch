@@ -1,0 +1,8 @@
+Ardoise|3B4A5A
+Bleu nuit|2C4A7A
+Vert sapin|2F5D50
+Bordeaux|6B2E3C
+Prune|4E3A6B
+Ocre|7A5C2E
+Graphite|484848
+Teal profond|1F5F66

@@ -1,0 +1,27 @@
+#!/bin/sh
+# claude-switch list | use <name> | add <name> | current | run <cmd...>
+C="$HOME/.claude"; P="$C/profiles"
+case "$1" in
+  list) for n in default $(ls "$P" 2>/dev/null); do
+         l=$(python3 -c "import json,sys;print(json.load(open('$C/profile-colors.json'))['$n']['label'])" 2>/dev/null)
+         if [ "$n" = default ]; then f="$HOME/.claude.json"; else f="$P/$n/.claude.json"; fi
+         python3 -I -c "import json,sys;sys.exit(0 if json.load(open(sys.argv[1])).get('oauthAccount') else 1)" "$f" 2>/dev/null && s="" || s="  [not logged in]"
+         [ -n "$l" ] && echo "$n  ($l)$s" || echo "$n$s"; done ;;
+  current) cat "$C/profile-active" 2>/dev/null || echo default ;;
+  use) [ "$2" = default ] || [ -d "$P/$2" ] || { echo "unknown profile: $2 (see: claude-switch list)" >&2; exit 1; }
+       echo "$2" > "$C/profile-active"; echo "active: $2" ;;
+  add) [ -n "$2" ] || { echo "usage: claude-switch add <name>" >&2; exit 1; }
+       { printf '%s' "$2" | LC_ALL=C grep -Eq '^[a-z0-9_-]+$' && [ "$2" != default ]; } \
+         || { echo "invalid name (use lowercase letters, digits, - and _; 'default' is reserved)" >&2; exit 1; }
+       mkdir -p "$P/$2"
+       # share settings/skills/etc. with the default profile (symlinks); login stays separate
+       for f in settings.json CLAUDE.md commands skills agents hooks plugins; do
+         [ -e "$C/$f" ] && [ ! -e "$P/$2/$f" ] && ln -s "../../$f" "$P/$2/$f"
+       done
+       echo "profile '$2' created. Select it, open a terminal, run: claude  -> then /login with that account." ;;
+  run) shift; [ $# -gt 0 ] || { echo "usage: claude-switch run <command...>   (e.g. gh auth login)" >&2; exit 1; }
+       p=$(cat "$C/profile-active" 2>/dev/null || echo default)
+       [ -f "$C/profile-env/$p/env" ] && . "$C/profile-env/$p/env"
+       exec "$@" ;;
+  *) echo "usage: claude-switch list | current | use <name> | add <name> | run <command...>"; exit 1 ;;
+esac
